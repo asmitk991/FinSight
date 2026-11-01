@@ -11,7 +11,8 @@ from app.services.category import normalize_merchant_name
 
 try:
     import google.generativeai as genai
-except ImportError:  # pragma: no cover
+except Exception as exc:  # pragma: no cover
+    print(f"Gemini integration unavailable at import time: {exc}")
     genai = None
 
 try:

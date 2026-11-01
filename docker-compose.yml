@@ -16,6 +16,10 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379/0
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - SUPABASE_JWT_SECRET=${SUPABASE_JWT_SECRET}
+      - HF_API_TOKEN=${HF_API_TOKEN}
     volumes:
       - ./backend/data:/app/data
     depends_on:
@@ -31,6 +35,10 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379/0
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - SUPABASE_JWT_SECRET=${SUPABASE_JWT_SECRET}
+      - HF_API_TOKEN=${HF_API_TOKEN}
     volumes:
       - ./backend/data:/app/data
     depends_on:
@@ -45,6 +53,8 @@ services:
       dockerfile: Dockerfile
       args:
         - VITE_API_URL=http://localhost:8000/api
+        - VITE_SUPABASE_URL=${SUPABASE_URL}
+        - VITE_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
     ports:
       - "80:80"
     depends_on:
