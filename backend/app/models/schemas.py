@@ -63,6 +63,7 @@ class TransactionBase(BaseModel):
     raw_text: str
     embedding_text: str
     embedding: list[float] | None = None
+    transaction_fingerprint: str | None = None
     user_id: str | None = None
 
 

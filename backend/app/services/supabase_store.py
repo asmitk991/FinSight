@@ -57,10 +57,11 @@ class SupabaseStore:
             return []
         
         payload = [tx.model_dump(mode="json") for tx in transactions]
-        # We use upsert to avoid duplicates if reference_id is present
-        # In Supabase, we need a unique constraint for upsert to work effectively
-        # For now, we'll just insert
-        response = self.client.table("transactions").insert(payload).execute()
+        response = self.client.table("transactions").upsert(
+            payload,
+            on_conflict="user_id,transaction_fingerprint",
+            ignore_duplicates=False,
+        ).execute()
         return response.data
 
     def delete(self, user_id: str, transaction_id: str) -> bool:

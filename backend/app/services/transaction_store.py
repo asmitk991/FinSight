@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from hashlib import sha256
 from typing import Any
 
 from app.models.schemas import TransactionRecord, TransactionSource
@@ -98,6 +99,18 @@ class TransactionRepository:
         )
 
         vector_embedding = self.llm_service.generate_embedding(embedding_text)
+        fingerprint_payload = "|".join(
+            [
+                user_id,
+                tx.date.isoformat(),
+                merchant.lower().strip(),
+                f"{tx.amount:.2f}",
+                currency,
+                tx.type.value,
+                tx.reference_id or "",
+            ]
+        )
+        fingerprint = sha256(fingerprint_payload.encode("utf-8")).hexdigest()
 
         return tx.model_copy(
             update={
@@ -107,6 +120,7 @@ class TransactionRepository:
                 "line_items": line_items,
                 "embedding_text": embedding_text,
                 "embedding": vector_embedding if vector_embedding else None,
+                "transaction_fingerprint": fingerprint,
                 "user_id": user_id,
             }
         )
