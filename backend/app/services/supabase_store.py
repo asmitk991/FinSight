@@ -94,3 +94,25 @@ class SupabaseStore:
             .execute()
         )
         return list(set(item["merchant"] for item in response.data))
+
+    def list_goals(self, user_id: str) -> list[dict]:
+        if not self.client:
+            return []
+        return self.client.table("financial_goals").select("*").eq("user_id", user_id).order("created_at").execute().data
+
+    def get_goal(self, user_id: str, goal_id: str) -> dict | None:
+        if not self.client:
+            return None
+        response = self.client.table("financial_goals").select("*").eq("id", goal_id).eq("user_id", user_id).execute()
+        return response.data[0] if response.data else None
+
+    def save_goal(self, goal: dict) -> dict:
+        if not self.client:
+            return goal
+        return self.client.table("financial_goals").upsert(goal).execute().data[0]
+
+    def delete_goal(self, user_id: str, goal_id: str) -> bool:
+        if not self.client:
+            return False
+        response = self.client.table("financial_goals").delete().eq("id", goal_id).eq("user_id", user_id).execute()
+        return bool(response.data)

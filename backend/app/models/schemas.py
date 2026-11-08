@@ -189,3 +189,71 @@ class ExecutiveReportResponse(BaseModel):
     total_spend: float = 0.0
     top_category: str = ""
     top_merchant: str = ""
+
+
+class GoalStatus(str, Enum):
+    active = "active"
+    completed = "completed"
+    overdue = "overdue"
+    paused = "paused"
+
+
+class FinancialGoalCreate(BaseModel):
+    name: str
+    goal_type: str = "savings"
+    target_amount: float = Field(gt=0)
+    current_amount: float = Field(default=0, ge=0)
+    start_date: date
+    deadline: date
+    currency: str = "INR"
+    notes: str | None = None
+    tracking_mode: str = "manual"
+
+
+class FinancialGoalUpdate(BaseModel):
+    name: str | None = None
+    target_amount: float | None = Field(default=None, gt=0)
+    current_amount: float | None = Field(default=None, ge=0)
+    deadline: date | None = None
+    status: GoalStatus | None = None
+    notes: str | None = None
+    tracking_mode: str | None = None
+
+
+class FinancialGoal(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid4()))
+    user_id: str
+    name: str
+    goal_type: str = "savings"
+    target_amount: float
+    current_amount: float = 0
+    start_date: date
+    deadline: date
+    currency: str = "INR"
+    status: GoalStatus = GoalStatus.active
+    notes: str | None = None
+    tracking_mode: str = "manual"
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class GoalProgress(BaseModel):
+    goal: FinancialGoal
+    progress_percentage: float
+    remaining_amount: float
+    expected_amount: float
+    variance_amount: float
+    required_monthly_amount: float
+    days_remaining: int
+    is_ahead: bool
+    is_on_track: bool
+
+
+class GoalPlan(BaseModel):
+    goal_id: str
+    summary: str
+    required_monthly_amount: float
+    suggested_monthly_reduction: float
+    focus_categories: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+    supporting_metrics: dict[str, Any] = Field(default_factory=dict)
