@@ -5,6 +5,7 @@ from app.config import get_settings
 from app.routers.agent import router as agent_router
 from app.routers.ingestion import router as ingestion_router
 from app.routers.transactions import router as transactions_router
+from app.routers.goals import router as goals_router
 
 
 settings = get_settings()
@@ -20,6 +21,7 @@ app.add_middleware(
 app.include_router(ingestion_router, prefix=settings.api_prefix)
 app.include_router(transactions_router, prefix=settings.api_prefix)
 app.include_router(agent_router, prefix=settings.api_prefix)
+app.include_router(goals_router, prefix=settings.api_prefix)
 
 
 @app.get("/health")

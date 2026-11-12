@@ -8,6 +8,8 @@ from app.services.category import build_embedding_text
 from app.services.ocr_layout import ReceiptPipeline
 from app.services.transaction_store import ImageJobRepository, TransactionRepository
 from app.services.vector_store import VectorStore
+from app.services.goals import GoalService
+from app.services.supabase_store import SupabaseStore
 
 
 def process_receipts_job(user_id: str, job_id: str, image_paths: list[str]) -> dict:
@@ -46,6 +48,7 @@ def process_receipts_job(user_id: str, job_id: str, image_paths: list[str]) -> d
                 )
             )
         saved = repository.save_many(user_id, results)
+        GoalService(SupabaseStore()).recalculate_auto_tracked(user_id)
         vectors.upsert_transactions(user_id, saved)
         jobs.save(user_id, job_id, ImageJobStatus.completed, results=saved)
         return {"id": job_id, "status": ImageJobStatus.completed, "results": [tx.model_dump(mode="json") for tx in saved]}

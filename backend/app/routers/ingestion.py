@@ -12,6 +12,8 @@ from app.services.auth import get_current_user_id
 from app.services.pdf_ingestion import PdfIngestionService
 from app.services.transaction_store import ImageJobRepository, PreviewRepository, TransactionRepository
 from app.services.vector_store import VectorStore
+from app.services.goals import GoalService
+from app.services.supabase_store import SupabaseStore
 from app.tasks import process_receipts, process_receipts_job
 
 
@@ -47,6 +49,7 @@ async def confirm_pdf_preview(
         selected = [tx for tx in preview_transactions if tx.id in allowed]
     
     saved = repository.save_many(user_id, selected)
+    GoalService(SupabaseStore()).recalculate_auto_tracked(user_id)
     # Run vector indexing in the background — user gets instant response
     background_tasks.add_task(vectors.upsert_transactions, user_id, saved)
     previews.delete(user_id, payload.preview_id)
