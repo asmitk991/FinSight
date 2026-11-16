@@ -257,3 +257,10 @@ class GoalPlan(BaseModel):
     focus_categories: list[str] = Field(default_factory=list)
     recommendations: list[str] = Field(default_factory=list)
     supporting_metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentToolResult(BaseModel):
+    tool_name: str
+    data: dict[str, Any] = Field(default_factory=dict)
+    source_transaction_ids: list[str] = Field(default_factory=list)
+    confidence: float = Field(default=1.0, ge=0, le=1)

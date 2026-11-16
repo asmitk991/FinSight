@@ -14,6 +14,8 @@ from app.services.currency import convert_to_inr
 from app.services.llm import LlmService
 from app.services.reporting import aggregate_metrics, summarize_transactions
 from app.services.transaction_store import TransactionRepository
+from app.services.agent_tools import FinanceToolRegistry
+from app.services.safety import sanitize_agent_response
 
 
 ActionType = Literal["sum", "list", "top_counterparty", "max_transaction", "category_breakdown", "overview", "compare", "trend"]
@@ -40,6 +42,7 @@ class FinanceAgentService:
     def __init__(self) -> None:
         self.transactions = TransactionRepository()
         self.llm = LlmService()
+        self.tools = FinanceToolRegistry.create()
 
     def query(
         self,
@@ -50,6 +53,27 @@ class FinanceAgentService:
         end_date: date | None = None,
         category: str | None = None,
     ) -> AgentQueryResponse:
+        goal_response = self._goal_query(user_id, question)
+        if goal_response:
+            return goal_response
+
+        # Exact financial questions must use the complete structured dataset.
+        # Semantic retrieval is reserved for contextual questions where a small
+        # evidence set improves the answer rather than defining the arithmetic.
+        all_transactions = self.transactions.list_transactions(
+            user_id, start_date=start_date, end_date=end_date, category=None
+        )
+        if self._requires_exact_aggregation(question):
+            plan = self._build_plan(question, all_transactions, top_k=top_k, explicit_category=category)
+            filtered = self._apply_plan(all_transactions, plan)
+            metrics = self._build_metrics(filtered)
+            needs_clarification = self._needs_clarification(plan, question, filtered)
+            return AgentQueryResponse(
+                answer=self._format_answer(question, plan, filtered, metrics),
+                supporting_transactions=[] if needs_clarification else self._select_supporting(plan, filtered),
+                metrics=metrics,
+            )
+
         # 1. Semantic Search (RAG) via pgvector
         question_vector = self.llm.generate_embedding(question)
         filtered = []
@@ -70,9 +94,48 @@ class FinanceAgentService:
             
         # 3. Augmented Generation
         metrics = self._build_metrics(filtered)
-        answer = self.llm.generate_agent_response(question, metrics)
+        answer = sanitize_agent_response(self.llm.generate_agent_response(question, metrics), metrics)
         
         return AgentQueryResponse(answer=answer, supporting_transactions=filtered[:top_k], metrics=metrics)
+
+    def _goal_query(self, user_id: str, question: str) -> AgentQueryResponse | None:
+        lower = question.lower()
+        if not any(term in lower for term in ("goal", "saving target", "savings target", "on track", "progress toward", "progress towards")):
+            return None
+        goals = self.tools.goals.list(user_id)
+        if not goals:
+            return AgentQueryResponse(
+                answer="You do not have any saved financial goals yet. Create one from the Goals screen first.",
+                supporting_transactions=[],
+                metrics={"goals": []},
+            )
+        goal = next((item for item in goals if item.name.lower() in lower), goals[0])
+        progress = self.tools.goals.progress(user_id, goal.id)
+        plan = self.tools.goals.plan(user_id, goal.id)
+        if not progress:
+            return None
+        if any(term in lower for term in ("plan", "how can", "what should")) and plan:
+            answer = f"{plan.summary} " + " ".join(plan.recommendations[:2])
+            metrics = plan.supporting_metrics | {"goal_progress": progress.model_dump(mode="json")}
+        else:
+            state = "ahead of" if progress.is_ahead else "behind"
+            answer = (
+                f"{goal.name} is {progress.progress_percentage:.1f}% complete. "
+                f"You have INR {progress.remaining_amount:,.2f} remaining and are {state} the expected pace. "
+                f"You need approximately INR {progress.required_monthly_amount:,.2f} per month."
+            )
+            metrics = {"goal_progress": progress.model_dump(mode="json")}
+        return AgentQueryResponse(answer=answer, supporting_transactions=[], metrics=metrics)
+
+    @staticmethod
+    def _requires_exact_aggregation(question: str) -> bool:
+        lower = question.lower()
+        exact_terms = (
+            "how much", "total", "sum", "biggest", "largest", "most", "highest",
+            "count", "number of", "average", "avg", "compare", "versus", " vs ",
+            "breakdown", "by category", "trend", "received", "income",
+        )
+        return any(term in lower for term in exact_terms)
 
     def report(self, user_id: str, start_date: date, end_date: date):
         transactions = self.transactions.list_transactions(user_id, start_date=start_date, end_date=end_date)
@@ -346,7 +409,7 @@ class FinanceAgentService:
             plan.direction = "received"
             if plan.action == "overview":
                 plan.action = "sum"
-        elif any(token in lower for token in ["debit", "debited", "send", "sent", "spend", "spent", "pay", "paid"]):
+        elif any(token in lower for token in ["debit", "debited", "send", "sent", "spend", "spent", "expense", "expenses", "pay", "paid"]):
             plan.direction = "sent"
             if plan.action == "overview" and "most" not in lower:
                 plan.action = "sum"
@@ -598,8 +661,8 @@ class FinanceAgentService:
             )
 
         if plan.action == "max_transaction":
-            tx = max(filtered, key=lambda tx: tx.amount)
-            return f"The largest matching transaction was {format_amount(tx.amount, tx.currency)} at {tx.merchant} on {tx.date.date().isoformat()}{self._scope_suffix(plan)}."
+            tx = max(filtered, key=lambda tx: convert_to_inr(tx.amount, tx.currency))
+            return f"The largest matching transaction was {format_amount(convert_to_inr(tx.amount, tx.currency), 'INR')} at {tx.merchant} on {tx.date.date().isoformat()}{self._scope_suffix(plan)}."
 
         if plan.action == "top_counterparty":
             merchant_totals = metrics["merchant_totals"]
