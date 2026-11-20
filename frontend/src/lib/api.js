@@ -72,3 +72,18 @@ export async function generateExecutiveReport() {
   const { data } = await api.post("/agent/executive-report", {});
   return data;
 }
+
+export async function fetchGoals() {
+  const { data } = await api.get("/goals");
+  return data;
+}
+
+export async function createGoal(payload) {
+  const { data } = await api.post("/goals", payload);
+  return data;
+}
+
+export async function deleteGoal(id) {
+  const { data } = await api.delete(`/goals/${id}`);
+  return data;
+}

@@ -7,7 +7,7 @@ import {
 import {
   askAgent, clearTransactions, confirmPdf, deleteTransaction,
   fetchReport, fetchTransactions, generateExecutiveReport,
-  pollImageJob, uploadImages, uploadPdf,
+  pollImageJob, uploadImages, uploadPdf, fetchGoals, createGoal, deleteGoal,
 } from "./lib/api";
 
 const PALETTE = ["#6366f1","#22c55e","#f59e0b","#f43f5e","#0ea5e9","#a855f7","#14b8a6","#fb923c"];
@@ -88,6 +88,7 @@ const NAV = [
   { id: "upload",    icon: "↑", label: "Upload" },
   { id: "chat",      icon: "✦", label: "Ask AI" },
   { id: "report",    icon: "▤", label: "Report" },
+  { id: "goals",     icon: "◎", label: "Goals" },
 ];
 
 function Sidebar({ activeTab, setActiveTab, session, theme, toggleTheme }) {
@@ -214,6 +215,7 @@ export default function App() {
   const [execReport, setExecReport]   = useState(null);
   const [preview, setPreview]         = useState(null);
   const [agentReply, setAgentReply]   = useState(null);
+  const [goals, setGoals]             = useState([]);
 
   // UI state
   const [question, setQuestion]       = useState("");
@@ -224,6 +226,11 @@ export default function App() {
   const [reportErr, setReportErr]     = useState("");
   const [showAll, setShowAll]         = useState(false);
   const [activeChart, setActiveChart] = useState(null);
+  const [goalForm, setGoalForm] = useState({
+    name: "", target_amount: "", current_amount: "0", tracking_mode: "manual",
+    start_date: new Date().toISOString().slice(0, 10), deadline: "", notes: "",
+  });
+  const [goalErr, setGoalErr] = useState("");
 
   const [busy, setBusy] = useState({
     pdf: false, saving: false,
@@ -259,6 +266,7 @@ export default function App() {
   async function refresh() {
     const data = await fetchTransactions().catch(() => []);
     setTx(data);
+    fetchGoals().then(setGoals).catch(() => setGoals([]));
     if (!data.length) { setReport(null); return; }
     const dates = data.map(tx => new Date(tx.date));
     const start = new Date(Math.min(...dates)).toISOString().slice(0, 10);
@@ -341,6 +349,27 @@ export default function App() {
     } finally { b("report", false); }
   }
 
+  async function handleCreateGoal(event) {
+    event.preventDefault();
+    try {
+      setGoalErr("");
+      const progress = await createGoal({
+        ...goalForm,
+        target_amount: Number(goalForm.target_amount),
+        current_amount: Number(goalForm.current_amount || 0),
+      });
+      setGoals(current => [...current, progress]);
+      setGoalForm(form => ({ ...form, name: "", target_amount: "", current_amount: "0", deadline: "", notes: "", tracking_mode: "manual" }));
+    } catch (err) {
+      setGoalErr(err?.response?.data?.detail || "Could not create this goal.");
+    }
+  }
+
+  async function handleDeleteGoal(id) {
+    await deleteGoal(id);
+    setGoals(current => current.filter(item => item.goal.id !== id));
+  }
+
   /* ── Chart data ── */
   const debits = transactions.filter(tx => tx.type === "debit");
   const credits = transactions.filter(tx => tx.type === "credit");
@@ -384,7 +413,7 @@ export default function App() {
 
   /* ── Page map ── */
   const pageTitles = {
-    dashboard: "Dashboard", upload: "Upload", chat: "Ask AI", report: "Financial Report",
+    dashboard: "Dashboard", upload: "Upload", chat: "Ask AI", report: "Financial Report", goals: "Financial Goals",
   };
 
   if (!session) return <Auth />;
@@ -777,6 +806,45 @@ export default function App() {
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {activeTab === "goals" && (
+            <div className="fadein" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div className="card">
+                <div className="card-header">
+                  <div>
+                    <div className="card-title">Create a financial goal</div>
+                    <div className="card-sub">Progress is calculated deterministically from your target, dates, and current amount.</div>
+                  </div>
+                </div>
+                <form className="card-body goal-form" onSubmit={handleCreateGoal}>
+                  <input required placeholder="Goal name" value={goalForm.name} onChange={e => setGoalForm({ ...goalForm, name: e.target.value })} />
+                  <input required type="number" min="1" step="0.01" placeholder="Target amount" value={goalForm.target_amount} onChange={e => setGoalForm({ ...goalForm, target_amount: e.target.value })} />
+                  <input type="number" min="0" step="0.01" placeholder="Current amount" value={goalForm.current_amount} onChange={e => setGoalForm({ ...goalForm, current_amount: e.target.value })} />
+                  <label>Tracking mode<select value={goalForm.tracking_mode} onChange={e => setGoalForm({ ...goalForm, tracking_mode: e.target.value })}><option value="manual">Manual</option><option value="auto">Automatic cash flow</option></select></label>
+                  <label>Start date<input required type="date" value={goalForm.start_date} onChange={e => setGoalForm({ ...goalForm, start_date: e.target.value })} /></label>
+                  <label>Deadline<input required type="date" value={goalForm.deadline} onChange={e => setGoalForm({ ...goalForm, deadline: e.target.value })} /></label>
+                  <input placeholder="Notes (optional)" value={goalForm.notes} onChange={e => setGoalForm({ ...goalForm, notes: e.target.value })} />
+                  <button className="btn btn-primary" type="submit">Create goal</button>
+                  {goalErr && <StatusMsg msg={goalErr} type="error" />}
+                </form>
+              </div>
+              {!goals.length && <div className="card"><div className="card-body"><ChartEmpty label="Create your first goal to start tracking progress." /></div></div>}
+              {goals.map(item => {
+                const goal = item.goal;
+                return <div className="card goal-card" key={goal.id}>
+                  <div className="card-header">
+                    <div><div className="card-title">{goal.name}</div><div className="card-sub">Target {fmt(goal.target_amount, goal.currency)} by {goal.deadline}</div></div>
+                    <button className="btn btn-ghost btn-sm" onClick={() => handleDeleteGoal(goal.id)}>Delete</button>
+                  </div>
+                  <div className="card-body">
+                    <div className="goal-progress-track"><div className="goal-progress-fill" style={{ width: `${Math.min(item.progress_percentage, 100)}%` }} /></div>
+                    <div className="goal-metrics"><span>{item.progress_percentage}% complete</span><span>{fmt(item.remaining_amount, goal.currency)} remaining</span><span>{fmt(item.required_monthly_amount, goal.currency)}/month needed</span></div>
+                    <div className={`goal-status ${item.is_on_track ? "on-track" : "behind"}`}>{item.is_on_track ? "On track" : "Behind target"} · {item.days_remaining} days remaining</div>
+                  </div>
+                </div>;
+              })}
             </div>
           )}
         </div>
