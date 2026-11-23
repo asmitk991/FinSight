@@ -264,3 +264,39 @@ class AgentToolResult(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
     source_transaction_ids: list[str] = Field(default_factory=list)
     confidence: float = Field(default=1.0, ge=0, le=1)
+
+
+class EvaluationScore(BaseModel):
+    relevance: float = Field(ge=0, le=1)
+    groundedness: float = Field(ge=0, le=1)
+    correctness: float = Field(ge=0, le=1)
+    completeness: float = Field(ge=0, le=1)
+    conciseness: float = Field(ge=0, le=1)
+    overall: float = Field(ge=0, le=1)
+    explanation: str = ""
+
+
+class EvaluationCase(BaseModel):
+    id: str
+    question: str
+    expected_action: str | None = None
+    expected_total: float | None = None
+    expected_category: str | None = None
+    expected_merchant: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+
+
+class EvaluationResult(BaseModel):
+    case_id: str
+    question: str
+    answer: str
+    retrieved_transaction_count: int
+    expected_total: float | None = None
+    actual_total: float | None = None
+    numerical_error: float | None = None
+    numerical_pass: bool | None = None
+    latency_ms: float
+    model: str
+    experiment_id: str
+    scores: EvaluationScore | None = None

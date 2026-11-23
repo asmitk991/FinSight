@@ -1,0 +1,22 @@
+[
+  {
+    "id": "largest-spend",
+    "question": "What was my biggest expense?",
+    "expected_action": "max_transaction"
+  },
+  {
+    "id": "category-breakdown",
+    "question": "How much did I spend by category?",
+    "expected_action": "category_breakdown"
+  },
+  {
+    "id": "monthly-total",
+    "question": "How much did I spend in total?",
+    "expected_action": "sum"
+  },
+  {
+    "id": "top-merchant",
+    "question": "Which merchant did I spend the most with?",
+    "expected_action": "top_counterparty"
+  }
+]
