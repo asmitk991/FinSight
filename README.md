@@ -40,6 +40,8 @@ REDIS_URL=redis://localhost:6379/0
 ```
 
 ### **3. Database Setup (Supabase)**
+Run [supabase_schema_goals.sql](supabase_schema_goals.sql) after the existing transaction/vector schema. It adds financial goals, row-level security, and transaction idempotency fingerprints.
+
 Run the following SQL in your Supabase SQL Editor to enable vector search:
 ```sql
 create extension if not exists vector;
@@ -95,5 +97,8 @@ docker-compose up --build
 *   **User Isolation**: Every user has a unique UUID; RLS policies prevent unauthorized data access.
 *   **Secret Management**: Sensitive keys are handled via environment variables and are never committed to version control.
 *   **RAG Precision**: Only relevant transaction snippets are shared with the LLM via semantic retrieval.
+*   **Goal tracking**: Create persistent savings goals through the Goals screen and track deterministic progress, remaining amount, expected amount, and required monthly contribution.
+
+See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the completed enhancement plan, evaluation commands, goal APIs, and remaining production hardening.
 
 Made with ❤️ by [Asmit Kumar](https://github.com/asmitk991)
