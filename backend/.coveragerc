@@ -1,0 +1,14 @@
+[run]
+source = app
+omit =
+    app/test_*.py
+    app/*/__pycache__/*
+
+[report]
+exclude_lines =
+    pragma: no cover
+    if TYPE_CHECKING:
+    raise NotImplementedError
+
+[html]
+directory = coverage-html
