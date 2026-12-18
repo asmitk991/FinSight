@@ -266,6 +266,18 @@ class AgentToolResult(BaseModel):
     confidence: float = Field(default=1.0, ge=0, le=1)
 
 
+class EvaluationCase(BaseModel):
+    """A repeatable question and optional oracle values for local evaluation."""
+
+    id: str
+    question: str
+    expected_action: str
+    expected_total: float | None = None
+    expected_category: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+
+
 class EvaluationScore(BaseModel):
     relevance: float = Field(ge=0, le=1)
     groundedness: float = Field(ge=0, le=1)
@@ -276,27 +288,16 @@ class EvaluationScore(BaseModel):
     explanation: str = ""
 
 
-class EvaluationCase(BaseModel):
-    id: str
-    question: str
-    expected_action: str | None = None
-    expected_total: float | None = None
-    expected_category: str | None = None
-    expected_merchant: str | None = None
-    start_date: date | None = None
-    end_date: date | None = None
-
-
 class EvaluationResult(BaseModel):
     case_id: str
     question: str
     answer: str
-    retrieved_transaction_count: int
+    retrieved_transaction_count: int = Field(ge=0)
     expected_total: float | None = None
     actual_total: float | None = None
     numerical_error: float | None = None
     numerical_pass: bool | None = None
-    latency_ms: float
+    latency_ms: float = Field(ge=0)
     model: str
     experiment_id: str
-    scores: EvaluationScore | None = None
+    scores: EvaluationScore

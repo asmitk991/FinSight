@@ -18,11 +18,17 @@ async def list_transactions(
     source: TransactionSource | None = None,
     user_id: str = Depends(get_current_user_id),
 ):
+    try:
+        parsed_start_date = None if not start_date else date.fromisoformat(start_date)
+        parsed_end_date = None if not end_date else date.fromisoformat(end_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Dates must use YYYY-MM-DD format") from exc
+
     repository = TransactionRepository()
     return repository.list_transactions(
         user_id=user_id,
-        start_date=None if not start_date else date.fromisoformat(start_date),
-        end_date=None if not end_date else date.fromisoformat(end_date),
+        start_date=parsed_start_date,
+        end_date=parsed_end_date,
         category=category,
         source=source,
     )
